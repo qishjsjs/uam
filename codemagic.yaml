@@ -1,0 +1,35 @@
+workflows:
+  uam-build:
+    name: UAM Build
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    scripts:
+      - name: Unzip source
+        script: |
+          if [ -f uam-esp.zip ]; then unzip -q -o uam-esp.zip; fi
+      - name: Install xcodegen
+        script: brew install xcodegen
+      - name: Generate project
+        script: |
+          cd uam-esp
+          xcodegen generate
+      - name: Build
+        script: |
+          cd uam-esp
+          xcodebuild -project UAMESP.xcodeproj -scheme UAMESP -sdk iphoneos \
+          -configuration Release -derivedDataPath build \
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > log.txt 2>&1 || true
+          echo "===== 错误行 ====="
+          grep -n ": error:" log.txt | head -30 || echo "没有错误"
+      - name: Package
+        script: |
+          cd uam-esp
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/*.app Payload/ || true
+          zip -qry UAM.ipa Payload || true
+          ls -lh UAM.ipa || true
+    artifacts:
+      - uam-esp/UAM.ipa
+      - uam-esp/log.txt
