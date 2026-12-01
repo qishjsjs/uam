@@ -1,0 +1,14 @@
+name: build
+on: [push]
+jobs:
+  b:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q -o uam-esp.zip && brew install xcodegen
+      - run: cd uam-esp && xcodegen generate && xcodebuild -project UAMESP.xcodeproj -scheme UAMESP -sdk iphoneos -configuration Release CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - run: cd uam-esp && mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/*.app Payload/ && zip -qry UAM.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UAM-ipa
+          path: uam-esp/UAM.ipa
