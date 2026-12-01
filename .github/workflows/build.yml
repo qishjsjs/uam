@@ -1,14 +1,23 @@
 name: build
-on: [push]
+on: [push, workflow_dispatch]
 jobs:
   b:
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - run: unzip -q -o uam-esp.zip && brew install xcodegen
-      - run: cd uam-esp && xcodegen generate && xcodebuild -project UAMESP.xcodeproj -scheme UAMESP -sdk iphoneos -configuration Release CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
-      - run: cd uam-esp && mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/*.app Payload/ && zip -qry UAM.ipa Payload
+      - run: |
+          cd uam-esp
+          xcodegen generate
+          xcodebuild -project UAMESP.xcodeproj -scheme UAMESP -sdk iphoneos -configuration Release CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > log.txt 2>&1 || true
+          echo "===== 错误行 ====="
+          grep -n -i "error:" log.txt | head -30
+          echo "===== 失败标记 ====="
+          grep -n "BUILD FAILED" log.txt || echo "无"
+          echo "===== 日志尾部 ====="
+          tail -c 3000 log.txt
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: UAM-ipa
-          path: uam-esp/UAM.ipa
+          name: buildlog
+          path: uam-esp/log.txt
