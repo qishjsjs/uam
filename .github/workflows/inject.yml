@@ -58,7 +58,7 @@ jobs:
           cp "$DYLIB" "$APP/Frameworks/"
           echo "=== 注入前 ==="
           ls -la "$BIN"
-          timeout 120 /tmp/insert_dylib --inplace --strip-codesig "@executable_path/Frameworks/$(basename "$DYLIB")" "$BIN"
+          /tmp/insert_dylib --inplace --strip-codesig "@executable_path/Frameworks/$(basename "$DYLIB")" "$BIN"
           echo "=== 注入后 ==="
           ls -la "$BIN"
           echo "=== 确认加载指令 ==="
