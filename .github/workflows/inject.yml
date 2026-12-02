@@ -1,0 +1,69 @@
+name: inject
+on: [push, workflow_dispatch]
+jobs:
+  b:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 解压源码
+        run: |
+          if [ -f inject.zip ]; then unzip -q -o inject.zip; fi
+          ls
+
+      - name: 合并 IPA 分片
+        run: |
+          if [ -f Aster.ipa.part00 ]; then cat Aster.ipa.part00 Aster.ipa.part01 Aster.ipa.part02 Aster.ipa.part03 > Aster.ipa; fi
+          ls -la Aster.ipa || true
+          md5sum Aster.ipa || true
+
+      - name: 解压星河 IPA
+        run: |
+          rm -rf work
+          unzip -q -o Aster.ipa -d work
+          ls -la work/Payload
+
+      - name: 安装 Theos
+        run: |
+          brew install ldid xz || true
+          git clone --depth=1 --recursive https://github.com/theos/theos.git "$HOME/theos"
+          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
+
+      - name: 编译 dylib
+        working-directory: inject
+        run: |
+          export THEOS="$HOME/theos"
+          export SYSROOT="$(xcrun --sdk iphoneos --show-sdk-path)"
+          make
+          find . -name "*.dylib"
+
+      - name: 编译 insert_dylib
+        run: |
+          git clone --depth=1 https://github.com/Tyilo/insert_dylib.git /tmp/idl
+          clang /tmp/idl/insert_dylib/main.m -o /tmp/insert_dylib -framework Foundation
+          ls -la /tmp/insert_dylib
+
+      - name: 注入
+        run: |
+          APP="$(find work/Payload -maxdepth 1 -name '*.app' | head -1)"
+          echo "APP=$APP"
+          BIN="$APP/Aster"
+          DYLIB="$(find inject -name '*.dylib' | head -1)"
+          echo "DYLIB=$DYLIB"
+          mkdir -p "$APP/Frameworks"
+          cp "$DYLIB" "$APP/Frameworks/"
+          /tmp/insert_dylib --inplace --strip-codesig "@executable_path/Frameworks/$(basename "$DYLIB")" "$BIN"
+          echo "=== 确认加载指令 ==="
+          otool -l "$BIN" | grep -B1 -A3 "@executable_path/Frameworks" | head -20
+
+      - name: 打包
+        run: |
+          cd work
+          zip -qry ../Aster-injected.ipa Payload
+          cd ..
+          ls -la Aster-injected.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: injected-ipa
+          path: Aster-injected.ipa
