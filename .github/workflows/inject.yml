@@ -50,11 +50,17 @@ jobs:
           APP="$(find work/Payload -maxdepth 1 -name '*.app' | head -1)"
           echo "APP=$APP"
           BIN="$APP/Aster"
-          DYLIB="$(find inject -name '*.dylib' | head -1)"
+          DYLIB="$(find inject -name '*.dylib' -not -path '*dSYM*' | head -1)"
           echo "DYLIB=$DYLIB"
+          ls -la "$DYLIB"
+          test -f "$DYLIB" || { echo "未找到 dylib"; exit 1; }
           mkdir -p "$APP/Frameworks"
           cp "$DYLIB" "$APP/Frameworks/"
-          /tmp/insert_dylib --inplace --strip-codesig "@executable_path/Frameworks/$(basename "$DYLIB")" "$BIN"
+          echo "=== 注入前 ==="
+          ls -la "$BIN"
+          timeout 120 /tmp/insert_dylib --inplace --strip-codesig "@executable_path/Frameworks/$(basename "$DYLIB")" "$BIN"
+          echo "=== 注入后 ==="
+          ls -la "$BIN"
           echo "=== 确认加载指令 ==="
           otool -l "$BIN" | grep -B1 -A3 "@executable_path/Frameworks" | head -20
 
