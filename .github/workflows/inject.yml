@@ -40,8 +40,10 @@ jobs:
       - name: 编译 insert_dylib
         run: |
           git clone --depth=1 https://github.com/Tyilo/insert_dylib.git /tmp/idl
-          clang /tmp/idl/insert_dylib/main.m -o /tmp/insert_dylib -framework Foundation
+          ls /tmp/idl/insert_dylib
+          clang /tmp/idl/insert_dylib/main.c -o /tmp/insert_dylib
           ls -la /tmp/insert_dylib
+          /tmp/insert_dylib || true
 
       - name: 注入
         run: |
